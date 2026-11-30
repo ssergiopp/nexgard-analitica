@@ -203,6 +203,23 @@ def friedman_posthoc(errores: dict, mejor: str) -> dict:
             "shapiro_mejor": {"modelo": mejor, "p": r(float(sw.pvalue), 4)}}
 
 
+def descriptiva(serie: pd.Series) -> dict:
+    """Resumen de la venta diaria y dos preguntas con prueba: ¿el fin de semana (vie-dom) vende más? (Mann-Whitney,
+    no paramétrica porque la venta no es normal) y ¿la venta cambia según el día? (Kruskal-Wallis)."""
+    y = serie.to_numpy(float)
+    dow = serie.index.dayofweek
+    fds = np.isin(dow, [4, 5, 6])
+    mw = stats.mannwhitneyu(y[fds], y[~fds], alternative="greater")
+    kw = stats.kruskal(*[y[dow == k] for k in range(7) if (dow == k).any()])
+    media = float(y.mean())
+    return {"n": int(len(y)), "media": r(media, 2), "mediana": r(float(np.median(y)), 2), "desviacion": r(float(y.std(ddof=1)), 2),
+            "cv": r(float(y.std(ddof=1)) / media, 2) if media else None, "pct_sin_venta": r(float((y == 0).mean() * 100), 1),
+            "maximo": r(float(y.max()), 2), "fecha_maximo": serie.index[int(y.argmax())].strftime("%Y-%m-%d"),
+            "media_fds": r(float(y[fds].mean()), 2), "media_semana": r(float(y[~fds].mean()), 2),
+            "pct_venta_fds": r(float(y[fds].sum() / y.sum() * 100), 1) if y.sum() else None,
+            "mann_whitney_p": float(mw.pvalue), "kruskal_p": float(kw.pvalue)}
+
+
 def analizar(serie: pd.Series, horizonte: int = 14, fuente: str = "ambas") -> dict:
     y = serie.to_numpy(float)
     n = len(y)
@@ -261,5 +278,6 @@ def analizar(serie: pd.Series, horizonte: int = 14, fuente: str = "ambas") -> di
                               "lo": [r(max(v, 0), 3) for v in ci[:, 0]], "hi": [r(v, 3) for v in ci[:, 1]],
                               "total": r(np.asarray(fc.predicted_mean).clip(min=0).sum(), 2)},
         "tendencia": tend.get("tendencia"),
+        "descriptiva": descriptiva(serie),
         "promedio_dia_semana": tend.get("promedio_dia_semana"),
     }
