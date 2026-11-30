@@ -96,7 +96,7 @@ MODELOS = {
 
 # ---------- Box-Jenkins ----------
 def box_jenkins(y: np.ndarray) -> dict:
-    """Identificación (ADF, KPSS, ACF/PACF), estimación por AIC y diagnóstico de residuos."""
+    """Identificación (ADF, KPSS, ACF/PACF), estimación por AIC y diagnóstico de residuos (Ljung-Box)."""
     n = len(y)
     adf = adfuller(y, autolag="AIC")
     try:
@@ -129,7 +129,6 @@ def box_jenkins(y: np.ndarray) -> dict:
     orden, sorden, aic, m = cands[0]
     res = m.resid[max(d, 1) + S:]
     lb = acorr_ljungbox(res, lags=[7, 14], return_df=True)
-    jb = stats.jarque_bera(res)
     coef = [[k, r(v, 4), r(se, 4), r(pv, 4)] for k, v, se, pv in zip(m.param_names, m.params, m.bse, m.pvalues)
             if k != "sigma2"]
     return {
@@ -145,7 +144,6 @@ def box_jenkins(y: np.ndarray) -> dict:
         "candidatos": [[list(c[0]), list(c[1]) + [S], r(c[2], 1)] for c in cands[:5]],
         "coeficientes": coef,
         "ljung_box": [[int(l), r(float(lb.loc[l, "lb_stat"]), 2), r(float(lb.loc[l, "lb_pvalue"]), 4)] for l in lb.index],
-        "jarque_bera": {"estadistico": r(float(jb.statistic), 2), "p": r(float(jb.pvalue), 4)},
         "_modelo": m, "_orden": orden, "_sorden": sorden,
     }
 
@@ -195,17 +193,15 @@ def friedman_posthoc(errores: dict, mejor: str) -> dict:
                 p = 1.0
             pb = min(p * m, 1.0)
             pares.append([nombres[i], nombres[j], r(p, 4), r(pb, 4), bool(pb < 0.05)])
-    sw = stats.shapiro(errores[mejor])
     return {"estadistico": r(float(fr.statistic), 2), "gl": len(nombres) - 1, "p": float(fr.pvalue),
             "significativa": bool(fr.pvalue < 0.05), "bloques": int(A.shape[0]), "tratamientos": len(nombres),
             "rango_medio": [[k, r(v, 2)] for k, v in rangos.sort_values().items()],
-            "comparaciones": m, "pares": pares,
-            "shapiro_mejor": {"modelo": mejor, "p": r(float(sw.pvalue), 4)}}
+            "comparaciones": m, "pares": pares}
 
 
 def descriptiva(serie: pd.Series) -> dict:
     """Resumen de la venta diaria y dos preguntas con prueba: ¿el fin de semana (vie-dom) vende más? (Mann-Whitney,
-    no paramétrica porque la venta no es normal) y ¿la venta cambia según el día? (Kruskal-Wallis)."""
+    que compara rangos) y ¿la venta cambia según el día? (Kruskal-Wallis)."""
     y = serie.to_numpy(float)
     dow = serie.index.dayofweek
     fds = np.isin(dow, [4, 5, 6])
