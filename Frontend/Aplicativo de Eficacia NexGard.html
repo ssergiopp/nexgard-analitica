@@ -604,12 +604,12 @@ function scat(pts,xl,yl,fx,fy){const W=360,H=230,L=54,R=14,T=14,B=40,xm=Math.min
     `<line class="fit" x1="${X(0)}" y1="${Yv(Math.max(a,0))}" x2="${X(xm)}" y2="${Yv(Math.max(a+b*xm,0))}"/><text class="tx" x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle">${esc(xl)}</text><text class="tx" x="10" y="${T+(H-T-B)/2}" transform="rotate(-90 10 ${T+(H-T-B)/2})" text-anchor="middle">${esc(yl)}</text></svg>`}
 
 // ===== GERENCIAL =====
-const gn=["Ventas","% Agotados","Cobertura","Momentos","Actividades","Obsequios"],gf=Array(6).fill(null);
+const gn=["Ventas","% Agotados","Cobertura","Momentos (opcional)","Actividades","Obsequios"],gf=Array(6).fill(null);
 $("#gup").innerHTML=gn.map((n,i)=>`<label class="drop"><b>${n}</b><span data-n>Insertar .csv o .xlsx</span><input type="file" accept=".csv,.xlsx" data-g="${i}"></label>`).join("");
 let GAS="";
 $("#gup").querySelectorAll("input").forEach(inp=>inp.onchange=()=>{GAS="";const i=+inp.dataset.g,f=inp.files[0]||null,d=inp.parentElement;gf[i]=f;d.querySelector("[data-n]").textContent=f?f.name:"Insertar .csv o .xlsx";d.classList.toggle("on",!!f);gchk()});
-function gchk(){const h=!!$("#gvf").value,ok=gf.every((f,i)=>f||(h&&i===0));$("#gen").disabled=!ok;$("#gvmw").hidden=!h;
-  $("#gh").textContent=ok?"Listo para generar.":h?"Carga los otros cinco archivos para activar Generar.":"Carga los seis archivos para activar Generar."}
+function gchk(){const h=!!$("#gvf").value,ok=gf.every((f,i)=>f||i===3||(h&&i===0));$("#gen").disabled=!ok;$("#gvmw").hidden=!h;
+  $("#gh").textContent=ok?"Listo para generar.":h?"Carga agotados, cobertura, actividades y obsequios para activar Generar (Momentos es opcional).":"Carga ventas, agotados, cobertura, actividades y obsequios para activar Generar (Momentos es opcional)."}
 // Meses guardados en el histórico, para el periodo de Ventas en Gerencial
 async function mesesHist(){try{const H=await(await fetch("/api/historico")).json();const ms=(H.meses||[]).map(m=>m.mes);
   $("#gvm").innerHTML='<option value="">Universal (todo el histórico)</option>'+ms.map(m=>`<option value="${m}">Mensual: ${MESN(m)}</option>`).join("");return H}catch(e){return null}}
@@ -693,12 +693,12 @@ $("#gen").onclick=async()=>{const keys=["ventas","agotados","cobertura","momento
 
 // ===== COMISIONES (indicadores en el backend: POST /api/comisiones; el pago se calcula aquí) =====
 // Pago de cada componente = monto × min(cumplimiento, 100 %). Máximo por asesor = suma de montos.
-const cf=[null,null,null,null,null],cn=["Ventas plataforma (venta teórica)","Cobertura (efectividad visitas)","Rutero (plan de trabajo y pdv)","Momentos","Ventas link (Forms, opcional)"],ck=["ventas","cobertura","rutero","momentos","forms"];
+const cf=[null,null,null,null,null],cn=["Ventas plataforma (venta teórica)","Cobertura (efectividad visitas)","Rutero (plan de trabajo y pdv)","Momentos (opcional)","Ventas link (Forms, opcional)"],ck=["ventas","cobertura","rutero","momentos","forms"];
 let CD=null,act={};try{act=JSON.parse(localStorage.getItem("nx_act")||"{}")}catch(e){}
 const pesos=v=>"$ "+Math.round(v).toLocaleString("es-CO"),pc=v=>v==null||!isFinite(v)?"–":(Math.round(v*10)/10).toLocaleString("es-CO")+" %";
 $("#cup").innerHTML=cn.map((n,i)=>`<label class="drop"><b>${n}</b><span data-n>Insertar .csv o .xlsx</span><input type="file" accept=".csv,.xlsx" data-c="${i}"></label>`).join("");
 const cmeta=()=>Math.round(+$("#cmeta").value),cmon=()=>[0,1,2,3].map(i=>Math.max(0,+$("#m"+i).value||0));
-function cchk(){const ok=cf.slice(0,4).every(Boolean)&&cmeta()>0;$("#ccal").disabled=!ok;if(!CD)$("#chint").textContent=ok?(cf[4]?"Listo para calcular (Sell Out con plataforma + Forms).":"Listo para calcular. Si subes la base de Forms, el Sell Out suma también esas ventas."):"Carga los cuatro archivos obligatorios y escribe la meta mensual de unidades. Las ventas del link (Forms) son opcionales.";if(CD&&cmeta()>0)cupd()}
+function cchk(){const ok=cf.slice(0,3).every(Boolean)&&cmeta()>0;$("#ccal").disabled=!ok;if(!CD)$("#chint").textContent=ok?(cf[4]?"Listo para calcular (Sell Out con plataforma + Forms).":"Listo para calcular. Si subes la base de Forms, el Sell Out suma también esas ventas."):"Carga ventas, cobertura y rutero y escribe la meta mensual de unidades. Momentos y las ventas del link (Forms) son opcionales; sin Momentos, el SGI se califica a mano.";if(CD&&cmeta()>0)cupd()}
 $("#cup").querySelectorAll("input").forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.c,f=inp.files[0]||null,d=inp.parentElement;cf[i]=f;d.querySelector("[data-n]").textContent=f?f.name:"Insertar .csv o .xlsx";d.classList.toggle("on",!!f);cchk()});
 ["#cmeta","#m0","#m1","#m2","#m3"].forEach(s=>$(s).oninput=cchk);
 // ===== VENTAS Y PRONÓSTICO =====
@@ -826,9 +826,9 @@ function crender(){const A=CD.asesores;
   <div class="tw"><table id="ctab"><thead><tr><th>Asesor</th><th>Sell Out<br><small>unidades / meta</small></th><th>Cobertura<br><small>efectivas / programadas</small></th><th>Activaciones<br><small>calificación %</small></th><th>SGI<br><small>jornadas completas / días</small></th><th>$ Sell Out</th><th>$ Cobertura</th><th>$ Activaciones</th><th>$ SGI</th><th>Total</th></tr></thead>
   <tbody>${A.map((a,i)=>`<tr id="cr${i}"><td>${esc(a.asesor)}</td>${celda(a,0,"")}${celda(a,1,`${a.efectivas} / ${nf(a.programadas)}`)}
    <td><input class="ca" data-a="${esc(a.asesor)}" type="number" min="0" max="100" step="1" placeholder="0–100" value="${esc(act[a.asesor]??"")}"></td>
-   ${celda(a,3,`${a.jornadas_completas} / ${a.dias}`)}<td data-p="0"></td><td data-p="1"></td><td data-p="2"></td><td data-p="3"></td><td data-t></td></tr>`).join("")}</tbody></table></div>
+   ${celda(a,3,CD.sgi_calculado===false?"sin Momentos":`${a.jornadas_completas} / ${a.dias}`)}<td data-p="0"></td><td data-p="1"></td><td data-p="2"></td><td data-p="3"></td><td data-t></td></tr>`).join("")}</tbody></table></div>
   <p class="note" id="cajn" style="margin-top:10px" hidden>Las calificaciones marcadas como “Ajustado” fueron modificadas a mano; se muestra el valor calculado como referencia.</p>
-  <p class="note" style="margin-top:8px">Pago de cada componente = monto × calificación (máximo 100 %). Sell Out = unidades de venta teórica${CD.periodo_ventas?" ("+CD.periodo_ventas+")":""} ÷ meta. Cobertura = visitas efectivas ÷ suma de FRECUENCIA MES de los PdV a cargo. SGI = días con inicio y fin de jornada ÷ días trabajados. Activaciones y los ajustes se escriben a mano y quedan guardados en este navegador.</p></div>`;
+  <p class="note" style="margin-top:8px">Pago de cada componente = monto × calificación (máximo 100 %). Sell Out = unidades de venta teórica${CD.periodo_ventas?" ("+CD.periodo_ventas+")":""} ÷ meta. Cobertura = visitas efectivas ÷ suma de FRECUENCIA MES de los PdV a cargo. SGI = días con inicio y fin de jornada ÷ días trabajados${CD.sgi_calculado===false?" (sin archivo de Momentos: escribe el % de SGI a mano en Ajustar)":""}. Activaciones y los ajustes se escriben a mano y quedan guardados en este navegador.</p></div>`;
   $("#cres").querySelectorAll(".ca").forEach(i=>i.oninput=()=>{const v=i.value;if(v==="")delete act[i.dataset.a];else act[i.dataset.a]=Math.min(Math.max(+v,0),100);try{localStorage.setItem("nx_act",JSON.stringify(act))}catch(e){}cupd()});
   const setAdj=(a,k,v)=>{const o=adj[a]||(adj[a]={});if(v===""||v==null||!isFinite(+v))delete o[k];else o[k]=Math.min(Math.max(+v,0),200);if(!Object.keys(o).length)delete adj[a];savAdj();cupd()};
   $("#cres").querySelectorAll(".adj").forEach(i=>i.oninput=()=>setAdj(i.dataset.a,i.dataset.k,i.value));

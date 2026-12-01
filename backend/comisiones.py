@@ -4,7 +4,7 @@ porque depende de la meta, los montos y la calificación de activaciones que se 
   Sell Out   = unidades vendidas (VENTA TEÓRICA + Forms de activaciones del mismo periodo) ÷ meta mensual de unidades
   Cobertura  = visitas efectivas (EFECTIVIDAD_VISITAS) ÷ visitas programadas (suma de FRECUENCIA MES en PDVS)
   Activaciones = calificación manual
-  SGI        = días con inicio y fin de jornada (MOMENTOS) ÷ días trabajados
+  SGI        = días con inicio y fin de jornada (MOMENTOS) ÷ días trabajados; sin MOMENTOS se califica a mano
   Pago de cada componente = monto × min(cumplimiento, 100 %)
 """
 import pandas as pd
@@ -58,13 +58,14 @@ def _forms_por_asesor(forms: pd.DataFrame, desde, hasta, id_nombre: dict, oficia
                         "sin_asesor": [[k, r(v, 0)] for k, v in sin_nom.sort_values(ascending=False).items()]}}
 
 
-def analizar(ventas: pd.DataFrame, cobertura: pd.DataFrame, rutero: pd.DataFrame, momentos: pd.DataFrame,
+def analizar(ventas: pd.DataFrame, cobertura: pd.DataFrame, rutero: pd.DataFrame, momentos: pd.DataFrame | None = None,
              forms: pd.DataFrame | None = None, cedulas: dict | None = None, corr: dict | None = None):
     maestro = _maestro_pdv(rutero)
     exigir(rutero, ["FRECUENCIA_MES"], "rutero (hoja PDVS)")
     exigir(ventas, ["CANTIDAD", "ID_ASESOR", "ID_SUCURSAL", "ASESOR"], "ventas")
     exigir(cobertura, ["EFECTIVIDAD", "ID_ASESOR", "ID_PV", "ASESOR"], "cobertura (efectividad de visitas)")
-    exigir(momentos, ["NOMBRE_ACTIVIDAD", "ASESOR_ID", "PUNTO_VENTA_ID", "NOMBRE_ASESOR", "FECHA_INICIO"], "momentos")
+    if momentos is not None:
+        exigir(momentos, ["NOMBRE_ACTIVIDAD", "ASESOR_ID", "PUNTO_VENTA_ID", "NOMBRE_ASESOR", "FECHA_INICIO"], "momentos")
 
     # Programadas: FRECUENCIA MES de los puntos a cargo (misma fila del maestro)
     frec = rutero.assign(_id=num(rutero["ID_PDV"]), _f=num(rutero["FRECUENCIA_MES"]).fillna(0))
@@ -102,12 +103,14 @@ def analizar(ventas: pd.DataFrame, cobertura: pd.DataFrame, rutero: pd.DataFrame
         for k in d:
             d[k].sort(key=lambda x: -x[1])
 
-    m = momentos.assign(_a=nombres(maestro, momentos, "ASESOR_ID", "PUNTO_VENTA_ID", "NOMBRE_ASESOR"),
-                        _d=fecha(momentos["FECHA_INICIO"]), _act=momentos["NOMBRE_ACTIVIDAD"].map(norm_txt))
-    m = m.dropna(subset=["_d"])
-    dia = m.groupby(["_a", "_d"])["_act"].agg(lambda s: ("INICIO JORNADA" in set(s)) and ("FIN DE JORNADA" in set(s)))
-    dias = dia.groupby(level=0).size()
-    completos = dia.groupby(level=0).sum()
+    dias, completos = pd.Series(dtype=float), pd.Series(dtype=float)
+    if momentos is not None:
+        m = momentos.assign(_a=nombres(maestro, momentos, "ASESOR_ID", "PUNTO_VENTA_ID", "NOMBRE_ASESOR"),
+                            _d=fecha(momentos["FECHA_INICIO"]), _act=momentos["NOMBRE_ACTIVIDAD"].map(norm_txt))
+        m = m.dropna(subset=["_d"])
+        dia = m.groupby(["_a", "_d"])["_act"].agg(lambda s: ("INICIO JORNADA" in set(s)) and ("FIN DE JORNADA" in set(s)))
+        dias = dia.groupby(level=0).size()
+        completos = dia.groupby(level=0).sum()
 
     todos = sorted(set(prog.index) | set(unidades.index) | set(efectivas.index) | set(dias.index))
     filas = []
@@ -123,4 +126,5 @@ def analizar(ventas: pd.DataFrame, cobertura: pd.DataFrame, rutero: pd.DataFrame
         })
     fv = fecha(ventas["FECHA_CAPTURA"]) if "FECHA_CAPTURA" in ventas else pd.Series(dtype="datetime64[ns]")
     periodo = (f"{fv.min():%d/%m/%Y} a {fv.max():%d/%m/%Y}" if fv.notna().any() else "")
-    return {"asesores": filas, "periodo_ventas": periodo, "alertas": base["alertas"], "forms": forms_res}
+    return {"asesores": filas, "periodo_ventas": periodo, "alertas": base["alertas"], "forms": forms_res,
+            "sgi_calculado": momentos is not None}

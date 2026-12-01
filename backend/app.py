@@ -85,14 +85,15 @@ async def _leer_ventas(f: UploadFile):
 @app.post("/api/comisiones")
 async def api_comisiones(
     ventas: UploadFile = File(...), cobertura: UploadFile = File(...),
-    rutero: UploadFile = File(...), momentos: UploadFile = File(...),
+    rutero: UploadFile = File(...), momentos: UploadFile | None = File(None),
     forms: UploadFile | None = File(None),
 ):
     v, ced_libro = await _leer_ventas(ventas)
     corr, ced = historico.guardado_forms()
     ced.update({c: (n, i) for c, n, i in ced_libro})
     fo = await _leer(forms) if forms is not None and forms.filename else None
-    return comisiones.analizar(v, await _leer(cobertura), await _leer(rutero, "PDVS"), await _leer(momentos),
+    mo = await _leer(momentos) if momentos is not None and momentos.filename else None
+    return comisiones.analizar(v, await _leer(cobertura), await _leer(rutero, "PDVS"), mo,
                                fo, ced, corr)
 
 
