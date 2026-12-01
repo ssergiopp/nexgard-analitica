@@ -78,13 +78,9 @@ def guardado_forms() -> tuple[dict, dict]:
 
 
 # ---------- Carga ----------
-def cargar_plataforma(hojas: dict, archivo: str) -> dict:
-    """hojas: {nombre: DataFrame} de un archivo de VENTA TEÓRICA: guarda la hoja de pedidos y, si existe, la hoja FORM
-    para nombrar las cédulas."""
-    df = hoja_pedidos(hojas, archivo)
-    if "ID_PEDIDO" not in df:
-        raise ErrorArchivo(f"'{archivo}' no trae ID_PEDIDO: no se puede guardar sin duplicar ventas.")
-    t = pd.DataFrame({
+def _tabla_plataforma(df: pd.DataFrame) -> pd.DataFrame:
+    """Hoja de pedidos de Sugeridos (VENTA TEÓRICA) en el formato de la tabla `plataforma`."""
+    return pd.DataFrame({
         "fecha": fecha(df["FECHA_CAPTURA"]).dt.strftime("%Y-%m-%d"),
         "asesor": df["ASESOR"].map(limpio) if "ASESOR" in df else "",
         "id_asesor": df["ID_ASESOR"].map(_ced) if "ID_ASESOR" in df else "",
@@ -92,10 +88,19 @@ def cargar_plataforma(hojas: dict, archivo: str) -> dict:
         "ciudad": df["CIUDAD"].map(limpio) if "CIUDAD" in df else "",
         "pdv": df["SUCURSAL"].map(limpio) if "SUCURSAL" in df else "",
         "id_pdv": num(df["ID_SUCURSAL"]) if "ID_SUCURSAL" in df else None,
-        "pedido": df["ID_PEDIDO"].map(_ced),
+        "pedido": df["ID_PEDIDO"].map(_ced) if "ID_PEDIDO" in df else df.index.astype(str),
         "sku": df["DESCRIPCION_PRODUCTO"].map(lambda v: sku_canon(v) or limpio(v)),
         "unidades": num(df["CANTIDAD"]).fillna(0), "valor": num(df["PRECIO_TOTAL"]).fillna(0),
     }).dropna(subset=["fecha"])
+
+
+def cargar_plataforma(hojas: dict, archivo: str) -> dict:
+    """hojas: {nombre: DataFrame} de un archivo de VENTA TEÓRICA: guarda la hoja de pedidos y, si existe, la hoja FORM
+    para nombrar las cédulas."""
+    df = hoja_pedidos(hojas, archivo)
+    if "ID_PEDIDO" not in df:
+        raise ErrorArchivo(f"'{archivo}' no trae ID_PEDIDO: no se puede guardar sin duplicar ventas.")
+    t = _tabla_plataforma(df)
     # Clave de la línea: pedido + producto + cantidad + valor (la misma línea en dos archivos no se duplica).
     prod = df.loc[t.index, "ID_PRODUCTO"].map(_ced) if "ID_PRODUCTO" in df else t.sku
     t["clave"] = [hashlib.md5(f"{a}|{b}|{c}|{d}".encode()).hexdigest() for a, b, c, d in
@@ -160,6 +165,11 @@ def _forms(c, plat: pd.DataFrame) -> pd.DataFrame:
         return f
     corr = pd.read_sql("SELECT * FROM forms_corr", c).set_index(["id_resp", "sku"])
     ced = pd.read_sql("SELECT * FROM cedulas", c).set_index("cedula")
+    return _filas_forms(f, corr, ced, plat)
+
+
+def _filas_forms(f: pd.DataFrame, corr: pd.DataFrame, ced: pd.DataFrame, plat: pd.DataFrame) -> pd.DataFrame:
+    """Celdas de Forms -> líneas con unidades y precio (corrección manual, texto leído o precio de referencia)."""
     por_mes, global_ = _precio_ref(plat)
     filas = []
     for x in f.itertuples(index=False):
@@ -192,8 +202,20 @@ def ventas_df(fuente: str = "ambas", mes: str | None = None) -> pd.DataFrame:
     with _con() as c:
         plat = _plataforma(c)
         fo = _forms(c, plat) if "FORMS" in FUENTES[fuente] else pd.DataFrame()
+    v = _formato_ventas(plat if "PLATAFORMA" in FUENTES[fuente] else plat.iloc[0:0], fo)
+    if v is None:
+        raise ErrorArchivo("El histórico no tiene ventas de esa fuente. Cárgalas en Ventas e histórico.")
+    if mes:
+        v = v[v.FECHA_CAPTURA.str[:7] == mes]
+        if v.empty:
+            raise ErrorArchivo(f"No hay ventas guardadas de {mes} en esa fuente.")
+    return v
+
+
+def _formato_ventas(plat: pd.DataFrame, fo: pd.DataFrame):
+    """Plataforma + Forms en el formato de VENTA TEÓRICA, con columna FUENTE (None si no hay ventas)."""
     partes = []
-    if "PLATAFORMA" in FUENTES[fuente] and len(plat):
+    if len(plat):
         partes.append(pd.DataFrame({
             "FECHA_CAPTURA": plat.fecha, "ASESOR": plat.asesor, "ID_ASESOR": plat.id_asesor, "REGIONAL": plat.regional,
             "CIUDAD": plat.ciudad, "SUCURSAL": plat.pdv, "ID_SUCURSAL": plat.id_pdv, "ID_PEDIDO": "P" + plat.pedido,
@@ -206,13 +228,37 @@ def ventas_df(fuente: str = "ambas", mes: str | None = None) -> pd.DataFrame:
             "CIUDAD": "", "SUCURSAL": fo.pdv, "ID_SUCURSAL": None, "ID_PEDIDO": "F" + fo.id_resp.astype(str),
             "DESCRIPCION_PRODUCTO": fo.sku, "CANTIDAD": fo.unidades, "PRECIO_TOTAL": fo.unidades * fo.precio.astype(float),
             "FUENTE": "Forms", "PRECIO_ESTIMADO": fo.estado.eq("precio_ref")}))
-    if not partes:
-        raise ErrorArchivo("El histórico no tiene ventas de esa fuente. Cárgalas en Ventas e histórico.")
-    v = pd.concat(partes, ignore_index=True)
-    if mes:
-        v = v[v.FECHA_CAPTURA.str[:7] == mes]
-        if v.empty:
-            raise ErrorArchivo(f"No hay ventas guardadas de {mes} en esa fuente.")
+    return pd.concat(partes, ignore_index=True) if partes else None
+
+
+def ventas_subidas(sugeridos: pd.DataFrame | None, forms: pd.DataFrame | None, ced_libro: list) -> pd.DataFrame:
+    """Gerencial con los archivos del mes: Sugeridos (plataforma) + base cruda de Microsoft Forms.
+    Forms trae todo el histórico: se toma el periodo de Sugeridos (desde el día 1 de su primer mes hasta su última
+    fecha). Se usan las correcciones y cédulas guardadas en el histórico; el precio de referencia sale de Sugeridos
+    y, si falta, del histórico."""
+    plat = _tabla_plataforma(sugeridos) if sugeridos is not None else pd.DataFrame(columns=["fecha", "sku", "unidades", "valor"])
+    fo = pd.DataFrame()
+    if forms is not None:
+        f = celdas(forms)
+        f["fecha"] = f.fecha.dt.strftime("%Y-%m-%d")
+        if len(plat):
+            desde, hasta = plat.fecha.min()[:8] + "01", plat.fecha.max()
+            f = f[(f.fecha >= desde) & (f.fecha <= hasta)]
+        ref = plat
+        corr = pd.DataFrame(columns=["id_resp", "sku", "unidades", "precio"]).set_index(["id_resp", "sku"])
+        ced = pd.DataFrame(columns=["cedula", "nombre", "id_asesor"]).set_index("cedula")
+        if BD.exists():
+            with _con() as c:
+                corr = pd.read_sql("SELECT * FROM forms_corr", c).set_index(["id_resp", "sku"])
+                ced = pd.read_sql("SELECT * FROM cedulas", c).set_index("cedula")
+                ref = pd.concat([plat, _plataforma(c)], ignore_index=True)
+        if ced_libro:
+            libro = pd.DataFrame(ced_libro, columns=["cedula", "nombre", "id_asesor"]).set_index("cedula")
+            ced = pd.concat([ced[~ced.index.isin(libro.index)], libro])
+        fo = _filas_forms(f, corr, ced, ref) if len(f) else pd.DataFrame()
+    v = _formato_ventas(plat, fo)
+    if v is None:
+        raise ErrorArchivo("No hay ventas en el periodo: revisa los archivos de Sugeridos y Microsoft Forms.")
     return v
 
 

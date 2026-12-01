@@ -16,9 +16,9 @@ Manual: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`,
 | Módulo | Archivos | Endpoint |
 |---|---|---|
 | Encuestas | `CADENAS.xlsx`, `plan de trabajo y pdv.xlsx` (hoja **PDVS**), una encuesta (`precios`, `distribuidores`, `atrevia y canilaner`) | `POST /api/encuestas` |
-| Gerencial | `VENTA TEORICA`, `AGOTADOS`, `EFECTIVIDAD_VISITAS` (cobertura), `ACTIVIDADES`, `OBSEQUIOS` (de `OTRAS_ENCUESTAS`, encuesta CONTROL DE OBSEQUIOS) y, opcional, `MOMENTOS` | `POST /api/gerencial` |
-| Comisiones | `VENTA TEORICA`, `EFECTIVIDAD_VISITAS`, `plan de trabajo y pdv.xlsx` (hoja PDVS) y, opcionales, `MOMENTOS` y la base cruda de Forms | `POST /api/comisiones` |
-| Ventas y pronóstico | `VENTA TEORICA` (uno o varios meses) y la base cruda de Forms; quedan guardadas en `datos/` | `/api/historico/*`, `POST /api/pronostico` |
+| Gerencial | Sugeridos (`VENTA TEORICA`), `AGOTADOS`, `EFECTIVIDAD_VISITAS` (cobertura), `ACTIVIDADES`, `OBSEQUIOS` (de `OTRAS_ENCUESTAS`, encuesta CONTROL DE OBSEQUIOS) y, opcional, la base cruda de Microsoft Forms | `POST /api/gerencial` |
+| Comisiones | Sugeridos (`VENTA TEORICA`), `EFECTIVIDAD_VISITAS`, `plan de trabajo y pdv.xlsx` (hoja PDVS) y, opcional, la base cruda de Microsoft Forms | `POST /api/comisiones` |
+| Ventas y pronóstico | Sugeridos (`VENTA TEORICA`, uno o varios meses) y la base cruda de Microsoft Forms; quedan guardadas en `datos/` | `/api/historico/*`, `POST /api/pronostico` |
 
 Nombres de la plataforma SGI → nombre en la app: `SUGERIDOS_…` = `VENTA TEORICA`, `EFECTIVIDAD_VISITAS_2_…` = `EFECTIVIDAD_VISITAS`, `ACTIVIDADES_…` = `ACTIVIDADES`, `OTRAS_ENCUESTAS_…` = `OBSEQUIOS`, `AGOTADOS` igual.
 
@@ -40,6 +40,7 @@ Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archiv
 - Cobertura = visitas `EFECTIVA` / total de visitas. Las novedades salen de `ESTADO` en las no efectivas.
 - Venta = `PRECIO_TOTAL` de todos los estados de pedido (se muestra el desglose por estado). Fin de semana = vie, sáb y dom.
 - % Agotados = agotado / (presente + agotado + no manejante); también se reporta sobre los puntos que manejan el SKU.
+- Ventas: casilla de Sugeridos (plataforma) y casilla opcional de Microsoft Forms (base cruda). Con las dos, se suman las ventas de Forms del mismo periodo de Sugeridos (desde el día 1 de su primer mes) y se muestra el aporte de cada fuente; las celdas en duda no se cuentan y las que no traen precio usan la mediana del SKU.
 - Líneas de venta con cantidad ≥ 100 y ≥ 20× la mediana del SKU se excluyen (error de digitación) y se muestran como alerta.
 - Modelo: regresión lineal con efecto del día de la semana sobre la venta diaria, IC 95 % de la pendiente, pronóstico a 14 días con banda del 95 % y validación en los últimos 14 días (si hay ≥ 28 días). Además: venta por PdV con o sin actividad (Welch) y correlación de Spearman entre agotados y venta por PdV.
 
@@ -54,7 +55,7 @@ Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archiv
 | Sell Out | $50.000 | (Unidades de VENTA TEÓRICA + unidades de Forms del mismo periodo) ÷ meta mensual de unidades (igual para todos) |
 | Cobertura – cumplimiento ruta | $80.000 | Visitas efectivas ÷ suma de FRECUENCIA MES de los PdV a cargo |
 | Activaciones | $20.000 | Calificación manual (0–100 %), guardada en el navegador |
-| SGI | $50.000 | Días con inicio y fin de jornada (MOMENTOS) ÷ días trabajados; sin MOMENTOS se escribe a mano en Ajustar |
+| SGI | $50.000 | Calificación manual (0–100 %), guardada en el navegador |
 
 Pago de cada componente = monto × cumplimiento, con tope del 100 %.
 

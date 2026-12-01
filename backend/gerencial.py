@@ -1,4 +1,4 @@
-"""Informe gerencial: ventas, agotados, cobertura, momentos, actividades, obsequios + modelo estadístico."""
+"""Informe gerencial: ventas (Sugeridos + Microsoft Forms), agotados, cobertura, actividades, obsequios + modelo estadístico."""
 import numpy as np
 import pandas as pd
 
@@ -129,30 +129,6 @@ def cobertura(df):
     }
 
 
-def momentos(df):
-    exigir(df, ["NOMBRE_ACTIVIDAD", "NOMBRE_ASESOR", "FECHA_INICIO"], "momentos")
-    d = pd.DataFrame({
-        "act": df["NOMBRE_ACTIVIDAD"].map(limpio), "sub": df.get("NOMBRE_SUBACTIVIDAD", "").map(limpio) if "NOMBRE_SUBACTIVIDAD" in df else "",
-        "asesor": df["NOMBRE_ASESOR"].map(limpio), "ini": fecha_hora(df["FECHA_INICIO"]),
-        "q": num(df["CANT_UNIDADES"]) if "CANT_UNIDADES" in df else np.nan,
-        "prod": df["NOMBRE_PRODUCTO"].map(limpio) if "NOMBRE_PRODUCTO" in df else "",
-    })
-    d["dia"] = d.ini.dt.normalize()
-    # Jornada: primera marca a última marca del asesor en el día
-    j = d.dropna(subset=["ini"]).groupby(["asesor", "dia"]).ini.agg(["min", "max"])
-    j["h"] = (j["max"] - j["min"]).dt.total_seconds() / 3600
-    j = j[j.h > 0]
-    con_q = d[d.q > 0]
-    return {
-        "kpi": {"registros": int(len(d)), "dias_asesor": int(len(j)), "horas_jornada": r(j.h.median()),
-                "unidades": r(con_q.q.sum(), 0)},
-        "actividades": pares(d.groupby("act").size(), 0, 15),
-        "subactividades": pares(d.groupby("sub").size(), 0, 15),
-        "horas_asesor": pares(j.groupby(level=0).h.median()),
-        "unidades_producto": pares(con_q.groupby("prod").q.sum(), 0, 15),
-    }
-
-
 def actividades(df, pdv_visitados=None):
     exigir(df, ["TIPO_ACTIVIDAD", "SUBTIPO_ACTIVIDAD", "ID_SUCURSAL"], "actividades")
     reg = next((c for c in ("REGIONAL", "REGION") if c in df), None)
@@ -210,7 +186,7 @@ def obsequios(df):
 
 # Columna de ID de usuario y de nombre del asesor en cada archivo (el ID es el mismo en todos)
 COL_ASESOR = {"ventas": ("ID_ASESOR", "ASESOR"), "agotados": ("ID_USUARIO", "NOMBRE_PROMOTOR"),
-              "cobertura": ("ID_ASESOR", "ASESOR"), "momentos": ("ASESOR_ID", "NOMBRE_ASESOR"),
+              "cobertura": ("ID_ASESOR", "ASESOR"),
               "actividades": ("ID_USUARIO", "PROM_MERCADERISTA_SUPERVISOR"), "obsequios": ("ID_ASESOR", "NOMBRE_ASESOR")}
 
 
@@ -256,7 +232,7 @@ def lista_asesores(arch: dict):
 
 
 def analizar(arch: dict, asesor: str | None = None):
-    """arch: {nombre: DataFrame} con cualquiera de: ventas, agotados, cobertura, momentos, actividades, obsequios.
+    """arch: {nombre: DataFrame} con cualquiera de: ventas, agotados, cobertura, actividades, obsequios.
     `asesor`: ID de usuario; si se indica, todo el informe se calcula solo con sus registros."""
     R, avisos = {}, []
     arch = unificar_nombres(arch)
@@ -277,7 +253,7 @@ def analizar(arch: dict, asesor: str | None = None):
         arch = filtrado
     if "cobertura" in arch:
         R["cobertura"] = cobertura(arch["cobertura"])
-    for k, f in (("ventas", ventas), ("agotados", agotados), ("momentos", momentos), ("obsequios", obsequios)):
+    for k, f in (("ventas", ventas), ("agotados", agotados), ("obsequios", obsequios)):
         if k in arch:
             R[k] = f(arch[k])
     if "actividades" in arch:

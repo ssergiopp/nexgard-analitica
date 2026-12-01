@@ -85,29 +85,30 @@ async def _leer_ventas(f: UploadFile):
 @app.post("/api/comisiones")
 async def api_comisiones(
     ventas: UploadFile = File(...), cobertura: UploadFile = File(...),
-    rutero: UploadFile = File(...), momentos: UploadFile | None = File(None),
-    forms: UploadFile | None = File(None),
+    rutero: UploadFile = File(...), forms: UploadFile | None = File(None),
 ):
     v, ced_libro = await _leer_ventas(ventas)
     corr, ced = historico.guardado_forms()
     ced.update({c: (n, i) for c, n, i in ced_libro})
     fo = await _leer(forms) if forms is not None and forms.filename else None
-    mo = await _leer(momentos) if momentos is not None and momentos.filename else None
-    return comisiones.analizar(v, await _leer(cobertura), await _leer(rutero, "PDVS"), mo,
-                               fo, ced, corr)
+    return comisiones.analizar(v, await _leer(cobertura), await _leer(rutero, "PDVS"), fo, ced, corr)
 
 
 @app.post("/api/gerencial")
 async def api_gerencial(
-    ventas: UploadFile | None = File(None), agotados: UploadFile | None = File(None),
-    cobertura: UploadFile | None = File(None), momentos: UploadFile | None = File(None),
+    ventas: UploadFile | None = File(None), forms: UploadFile | None = File(None),
+    agotados: UploadFile | None = File(None), cobertura: UploadFile | None = File(None),
     actividades: UploadFile | None = File(None), obsequios: UploadFile | None = File(None),
     asesor: str | None = Form(None), ventas_fuente: str | None = Form(None), ventas_mes: str | None = Form(None),
 ):
-    subidos = dict(ventas=ventas, agotados=agotados, cobertura=cobertura, momentos=momentos,
-                   actividades=actividades, obsequios=obsequios)
-    arch = {k: (await _leer_ventas(f))[0] if k == "ventas" else await _leer(f)
-            for k, f in subidos.items() if f is not None and f.filename}
+    subidos = dict(agotados=agotados, cobertura=cobertura, actividades=actividades, obsequios=obsequios)
+    arch = {k: await _leer(f) for k, f in subidos.items() if f is not None and f.filename}
+    sug, ced_libro = (await _leer_ventas(ventas)) if ventas is not None and ventas.filename else (None, [])
+    fo = await _leer(forms) if forms is not None and forms.filename else None
+    if fo is not None:  # Sugeridos (plataforma) + Microsoft Forms del mismo periodo
+        arch["ventas"] = historico.ventas_subidas(sug, fo, ced_libro)
+    elif sug is not None:
+        arch["ventas"] = sug
     if ventas_fuente:  # ventas desde el histórico guardado (plataforma, Forms o ambas), del mes o universal
         arch["ventas"] = historico.ventas_df(ventas_fuente, ventas_mes or None)
     if not arch:
