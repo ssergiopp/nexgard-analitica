@@ -133,6 +133,12 @@ async def api_hist_plataforma(archivos: list[UploadFile] = File(...)):
     return {"cargas": out, **historico.resumen()}
 
 
+@app.post("/api/cedulas")
+def api_cedulas(cedula: str = Form(...), asesor: str = Form(...)):
+    historico.asignar_cedula(cedula, asesor)
+    return {"ok": True}
+
+
 @app.post("/api/historico/forms")
 async def api_hist_forms(archivo: UploadFile = File(...)):
     carga = historico.cargar_forms(await _leer(archivo), archivo.filename or "forms")

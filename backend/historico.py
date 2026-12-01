@@ -67,6 +67,15 @@ def mapa_cedulas(hojas: dict) -> list:
     return [(_ced(x["CEDULA"]), limpio(x["NOMBRE_COMPLETO"]), _ced(x.get("ID_ASESOR", ""))) for _, x in m.iterrows()]
 
 
+def asignar_cedula(cedula: str, asesor: str) -> None:
+    """Asigna a mano una cédula de Forms a un asesor (queda guardado; lo usan Comisiones y Ventas)."""
+    cedula, asesor = _ced(cedula), limpio(asesor)
+    if not cedula or not asesor:
+        raise ErrorArchivo("Falta la cédula o el asesor.")
+    with _con() as c:
+        c.execute("INSERT OR REPLACE INTO cedulas VALUES(?,?,?)", (cedula, asesor, ""))
+
+
 def guardado_forms() -> tuple[dict, dict]:
     """Correcciones de celdas de Forms y cédulas conocidas que ya están en el histórico (si existe)."""
     if not BD.exists():

@@ -61,7 +61,7 @@ Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archiv
 
 Pago de cada componente = monto × cumplimiento, con tope del 100 %.
 
-Si se sube la base de Forms, se toman las activaciones desde el día 1 del primer mes de la venta teórica hasta su última fecha. Quien reporta se identifica por cédula → ID de usuario (hoja FORM del libro de VENTA TEÓRICA o histórico) → asesor; si no hay ID, por similitud del nombre con la hoja PDVS. Las celdas en duda no se cuentan (salvo que ya estén corregidas en Ventas y pronóstico) y las cédulas sin asesor se listan aparte.
+Si se sube la base de Forms, se toman las activaciones desde el día 1 del primer mes de la venta teórica hasta su última fecha. Quien reporta se identifica por cédula → ID de usuario (hoja FORM del libro de VENTA TEÓRICA o histórico) → asesor; si no hay ID, por similitud del nombre con la hoja PDVS. Las celdas en duda no se cuentan (salvo que ya estén corregidas en Ventas y pronóstico) y las cédulas sin asesor se listan aparte. Las ventas de Forms se suman solas: por la cédula registrada; si la cédula está **mal escrita** (casi igual a una conocida o a una que reporta seguido, o el nombre en vez del número), al asesor que se reconoce; y si es nueva y su regional tiene un solo asesor (hoja PDVS más quienes reportaron en el periodo), a ese asesor. Todas esas generan alerta para revisar; las que no se pueden asignar quedan sin sumar hasta que se asignen en la alerta (queda guardado en el histórico). Quien vende por Forms y no está en la hoja PDVS aparece con su nombre y también cobra.
 
 VENTA TEÓRICA puede subirse en CSV o en el Excel del área de análisis: en Gerencial y Comisiones se toma la hoja de pedidos y se ignoran `VENTAS FIN DE SEMANA` e `HISTORICO`.
 
@@ -78,6 +78,7 @@ Al hacer clic en el % de Cobertura de un asesor (o en "Motivos de cobertura" par
   - Box-Jenkins: ADF y KPSS (se diferencia solo si ambas indican no estacionariedad), ACF/PACF, SARIMA(p,d,q)(P,D,Q)7 por AIC restringido a la región estacionaria e invertible y Ljung-Box de residuos.
   - Modelos comparados: ingenuo estacional y promedio móvil 7 días (referencia), regresión con día de la semana, Holt-Winters, SARIMA, bagging, random forest y XGBoost (rezagos 1, 7, 14, media móvil y calendario; pronóstico recursivo).
   - Validación de origen móvil (hasta 4 cortes de `horizonte` días); RMSE, MAE y MAPE; prueba de Diebold-Mariano (corrección HLN) de cada modelo contra el mejor; sesgo (error medio), correlación real vs. pronóstico y Durbin-Watson de los errores; prueba de Friedman sobre el error absoluto (mediciones pareadas por día) con post hoc de Wilcoxon y Bonferroni. El pronóstico final usa el de menor RMSE, con banda del 95 % según el error de validación.
+- La página muestra solo la gráfica del pronóstico y dos conclusiones (venta esperada con los días más fuertes y peso del fin de semana); si el modelo elegido repite la última semana y difiere mucho del SARIMA, se aclara el escenario sin eventos. El detalle estadístico sigue disponible en `POST /api/pronostico`.
 
 ## Estructura
 
