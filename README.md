@@ -20,7 +20,9 @@ Manual: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt`,
 | Comisiones | Sugeridos (`VENTA TEORICA`), `EFECTIVIDAD_VISITAS`, `plan de trabajo y pdv.xlsx` (hoja PDVS) y, opcional, la base cruda de Microsoft Forms | `POST /api/comisiones` |
 | Ventas y pronóstico | Sugeridos (`VENTA TEORICA`, uno o varios meses) y la base cruda de Microsoft Forms; quedan guardadas en `datos/` | `/api/historico/*`, `POST /api/pronostico` |
 
-Nombres de la plataforma SGI → nombre en la app: `SUGERIDOS_…` = `VENTA TEORICA`, `EFECTIVIDAD_VISITAS_2_…` = `EFECTIVIDAD_VISITAS`, `ACTIVIDADES_…` = `ACTIVIDADES`, `OTRAS_ENCUESTAS_…` = `OBSEQUIOS`, `AGOTADOS` igual.
+Nombres de la plataforma SGI → casilla en la app: `SUGERIDOS_…` = Ventas Sugeridos, `EFECTIVIDAD_VISITAS_2_…` = Cobertura, `ACTIVIDADES_…` = Actividades, `OTRAS_ENCUESTAS_…` = Obsequios, `AGOTADOS` = % Agotados. La base de Microsoft Forms se descarga completa y sin editar (con la columna ID).
+
+La carpeta `Archivos de prueba/` (solo en este PC) trae los archivos más recientes para probar y mostrar cada módulo, con un `Como usar estos archivos.txt`.
 
 Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archivo se sube en la casilla equivocada, la API responde qué columnas faltan.
 
@@ -91,6 +93,10 @@ backend/historico.py   histórico de ventas (SQLite): plataforma + Forms
 backend/forms.py       lectura de la base cruda de Forms (cantidad y precio desde el texto)
 backend/pronostico.py  Box-Jenkins, SARIMA, modelos clásicos y de aprendizaje automático
 Frontend/              interfaz (un solo HTML)
+Archivos de prueba/    archivos para probar y mostrar la app (no se sube)
+Presentacion/          exposición y guiones de la sustentación (no se sube)
+Trabajo de grado/      documento APA y PDF (no se sube)
+Referencias/           material de referencia (no se sube)
 ```
 
-Los datos reales (`gerencial/`, `status encuestas/`, `*.csv`, `*.xlsx`) están en `.gitignore` para no subirlos a GitHub.
+Los datos reales y los documentos (`Archivos de prueba/`, `Presentacion/`, `Trabajo de grado/`, `Referencias/`, `*.csv`, `*.xlsx`, `datos/`) están en `.gitignore` para no subirlos a GitHub.

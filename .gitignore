@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 # Datos reales de clientes: no subir al repositorio
+Archivos de prueba/
 gerencial/
 status encuestas/
 *.csv
@@ -9,3 +10,12 @@ status encuestas/
 
 # Histórico de ventas guardado por la app (solo en este PC)
 datos/
+
+# Documentos de la sustentación y del trabajo de grado (solo en este PC)
+Presentacion/
+Trabajo de grado/
+Referencias/
+*.pptx
+*.docx
+*.pdf
+~$*
