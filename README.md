@@ -44,7 +44,7 @@ Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archiv
 - % Agotados = agotado / (presente + agotado + no manejante); también se reporta sobre los puntos que manejan el SKU.
 - Ventas: casilla de Sugeridos (plataforma) y casilla opcional de Microsoft Forms (base cruda). Con las dos, se suman las ventas de Forms del mismo periodo de Sugeridos (desde el día 1 de su primer mes) y se muestra el aporte de cada fuente; las celdas en duda no se cuentan y las que no traen precio usan la mediana del SKU.
 - Líneas de venta con cantidad ≥ 100 y ≥ 20× la mediana del SKU se excluyen (error de digitación) y se muestran como alerta.
-- Modelo: regresión lineal con efecto del día de la semana sobre la venta diaria, IC 95 % de la pendiente, pronóstico a 14 días con banda del 95 % y validación en los últimos 14 días (si hay ≥ 28 días). Además: venta por PdV con o sin actividad (Welch) y correlación de Spearman entre agotados y venta por PdV.
+- Modelo: comportamiento semanal de la venta, venta por PdV con o sin actividad (Welch) y pronóstico a 14 días (regresión con efecto del día de la semana) con banda del 95 % y validación en los últimos 14 días (si hay ≥ 28 días).
 
 **Asesores**
 - Cada archivo escribe el nombre distinto (STEFANY / ESTEFANY). Se usa el nombre de la hoja PDVS, cruzando por el ID de usuario y los puntos que registró.
@@ -54,7 +54,7 @@ Acepta `.csv` (separador `;` o `,`, UTF‑8 o Latin‑1) y `.xlsx`. Si un archiv
 
 | Componente | Monto | Cumplimiento |
 |---|---|---|
-| Sell Out | $50.000 | (Unidades de VENTA TEÓRICA + unidades de Forms del mismo periodo) ÷ meta mensual de unidades (igual para todos) |
+| Sell Out | $50.000 | (Unidades de plataforma SGI (Sugeridos) + unidades de Microsoft Forms del mismo periodo) ÷ meta mensual de unidades (igual para todos) |
 | Cobertura – cumplimiento ruta | $80.000 | Visitas efectivas ÷ suma de FRECUENCIA MES de los PdV a cargo |
 | Activaciones | $20.000 | Calificación manual (0–100 %), guardada en el navegador |
 | SGI | $50.000 | Calificación manual (0–100 %), guardada en el navegador |

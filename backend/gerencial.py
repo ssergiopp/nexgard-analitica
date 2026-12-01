@@ -4,7 +4,7 @@ import pandas as pd
 
 from asesores import agrupar
 from lectura import ErrorArchivo, exigir, familia, fecha, fecha_hora, limpio, norm_txt, num, pares, r
-from modelo import comparar_grupos, correlacion, serie_diaria
+from modelo import comparar_grupos, serie_diaria
 
 
 def _pct(a, b):
@@ -267,13 +267,8 @@ def analizar(arch: dict, asesor: str | None = None):
             con = vp.index.isin(list(R["actividades"]["_pdv"]))
             modelo["actividad_vs_venta"] = comparar_grupos(vp[con] / 1e6, vp[~con] / 1e6,
                                                            "Con actividad", "Sin actividad")
-        if "agotados" in R:
-            modelo["agotados_vs_venta"] = correlacion(R["agotados"]["_pdv"], vp / 1e6)
-        if "obsequios" in R and R["obsequios"].get("_pdv_entrega") is not None:
-            con = vp.index.isin(list(R["obsequios"]["_pdv_entrega"]))
-            modelo["obsequio_vs_venta"] = comparar_grupos(vp[con] / 1e6, vp[~con] / 1e6, "Con obsequio", "Sin entrega registrada")
     else:
-        avisos.append("Sin archivo de ventas no se calcula el modelo de tendencia ni el pronóstico.")
+        avisos.append("Sin archivo de ventas no se calcula el modelo estadístico ni el pronóstico.")
     R["modelo"] = modelo
     R["avisos"] = avisos
     R["lista_asesores"] = lista
